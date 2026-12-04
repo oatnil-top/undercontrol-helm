@@ -2,8 +2,8 @@ apiVersion: v2
 name: undercontrol
 description: A Helm chart for deploying UnDercontrol - task management and productivity platform
 type: application
-version: 0.199.1
-appVersion: "0.199.1"
+version: 0.199.2
+appVersion: "0.199.2"
 keywords:
   - undercontrol
   - task-management
