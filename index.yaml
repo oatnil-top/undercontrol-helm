@@ -2,6 +2,27 @@ apiVersion: v1
 entries:
   undercontrol:
   - apiVersion: v2
+    appVersion: 0.205.0
+    created: "2026-12-13T08:36:47.636558383Z"
+    description: A Helm chart for deploying UnDercontrol - task management and productivity
+      platform
+    digest: f7812e31be3acc8f981dc4850acef712980a927166ce8eb37a9b54c5bf203edf
+    home: https://github.com/oatnil-top/undercontrol-helm
+    keywords:
+    - undercontrol
+    - task-management
+    - productivity
+    maintainers:
+    - name: oatnil-top
+      url: https://github.com/oatnil-top
+    name: undercontrol
+    sources:
+    - https://github.com/oatnil-top/undercontrol-helm
+    type: application
+    urls:
+    - https://github.com/oatnil-top/undercontrol-helm/releases/download/undercontrol-0.205.0/undercontrol-0.205.0.tgz
+    version: 0.205.0
+  - apiVersion: v2
     appVersion: 0.204.0
     created: "2026-12-12T03:25:05.673160109Z"
     description: A Helm chart for deploying UnDercontrol - task management and productivity
@@ -1051,4 +1072,4 @@ entries:
     urls:
     - https://github.com/oatnil-top/undercontrol-helm/releases/download/undercontrol-0.65.2/undercontrol-0.65.2.tgz
     version: 0.65.2
-generated: "2026-12-12T03:25:05.673456643Z"
+generated: "2026-12-13T08:36:47.636673601Z"
