@@ -5,10 +5,13 @@
 # Why this exists: the chart was released once by hand (0.65.2, 2026-04-09) and
 # nothing in the UnDercontrol release pipeline knows this repo, so it sat at
 # 0.65.2 while the app shipped ~100 releases. Release Charts now runs this on a
-# schedule; a bump commit is released by chart-releaser in the same job.
+# schedule. The bump is only committed locally here: the workflow installs the
+# chart for real first and pushes the commit after that passes, so a version that
+# does not start is neither on main nor published, and the next run tries again.
 #
 # Usage: scripts/follow-release.sh [--dry-run]
-# Prints "bumped=<version>" or "bumped=" to $GITHUB_OUTPUT when set.
+# Writes to $GITHUB_OUTPUT when set: bumped=<version or empty>, and
+# unpublished=true when the chart version in the tree has no release tag yet.
 set -euo pipefail
 
 CHART=charts/undercontrol/Chart.yaml
@@ -44,11 +47,14 @@ if [ "$newest" != "$current" ]; then
     rm -f "$CHART.bak"
     git add "$CHART"
     git commit -m "release: undercontrol chart v$latest (follows UnDercontrol $latest)"
-    git push origin HEAD:main
     bumped=$latest
   fi
 fi
 
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
   echo "bumped=$bumped" >> "$GITHUB_OUTPUT"
+  version=$(sed -n 's/^version: *//p' "$CHART")
+  # Asked of the remote: a run must never take "tags were not fetched" for "released".
+  released=$(git ls-remote --tags origin "refs/tags/undercontrol-$version")
+  if [ -z "$released" ]; then echo "unpublished=true" >> "$GITHUB_OUTPUT"; fi
 fi

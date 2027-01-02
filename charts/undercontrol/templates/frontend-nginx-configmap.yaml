@@ -35,6 +35,19 @@ data:
             proxy_read_timeout 3600s;
         }
 
+        # Plugin packages (draw.io, Excalidraw) are served by the backend outside
+        # /api/v1. ^~ keeps the static-file regex below from taking their .js files.
+        # The backend writes Host into the plugin's CSP, so the port must survive
+        # ($http_host, not $host). The add_header here stops the server-level ones
+        # from being inherited: X-Frame-Options would block a plugin's inner frames.
+        location ^~ /plugin-assets/ {
+            proxy_pass http://{{ include "undercontrol.backend.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.backend.service.port }};
+            proxy_http_version 1.1;
+            proxy_set_header Host $http_host;
+            proxy_hide_header X-Content-Type-Options;
+            add_header X-Content-Type-Options "nosniff" always;
+        }
+
         location / {
             try_files $uri $uri/ /index.html;
         }

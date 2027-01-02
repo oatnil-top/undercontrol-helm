@@ -3,6 +3,7 @@
 # -- Backend configuration
 backend:
   enabled: true
+  # More than 1 needs PostgreSQL; live updates then cross replicas by themselves.
   replicaCount: 1
 
   image:
@@ -81,8 +82,15 @@ backend:
   # -- Let other people sign up (REGISTRATION_ENABLED). Default: only the admin can log in.
   registrationEnabled: false
 
+  # -- Key that encrypts messenger (Telegram, Slack) bot tokens at rest
+  # (UD_ENCRYPTION_KEY). Empty: messengers cannot be connected, all else works.
+  # Generate once with `openssl rand -hex 32` and never change it: tokens stored
+  # with the old key become unreadable, so an upgrade with another value is refused.
+  encryptionKey: ""
+
   # -- Public URL users open the app at, e.g. https://ud.example.com (HOST_DOMAIN,
-  # required by the server: it builds file download/upload URLs from it).
+  # required by the server: it builds file download/upload URLs from it; also
+  # FRONTEND_URL, the base of the links `ud login` and sharing hand out).
   # Empty: the first ingress host when ingress is enabled, otherwise
   # http://localhost:3000 (the port-forward printed after install).
   hostDomain: ""
@@ -91,14 +99,23 @@ backend:
   podSecurityContext:
     fsGroup: 1000
 
-  # -- Extra environment variables
+  # -- Extra environment variables. An entry here wins over the same variable set
+  # by this chart for FRONTEND_URL, UD_ENCRYPTION_KEY, UD_EVENT_FANOUT and POD_IP.
+  # AI needs nothing here: add a provider in the app (AI Configuration). To ship a
+  # shared key with the deployment instead, all of these are needed:
   extraEnv: []
   # - name: OPENAI_API_KEY
-  #   value: "sk-..."
+  #   valueFrom: {secretKeyRef: {name: my-ai, key: api-key}}
+  # - name: OPENAI_MODEL
+  #   value: gpt-4o
+  # - name: AI_STARTUP_BACKEND_ACTIVE
+  #   value: "true"
+  # - name: AI_STARTUP_FRONTEND_ACTIVE
+  #   value: "true"
 
   # -- Use an existing Secret for sensitive values
   # Keys: jwt-secret, postgres-password, s3-access-key-id, s3-secret-access-key,
-  #       license-token, license-host-secret, admin-password
+  #       license-token, license-host-secret, admin-password, encryption-key
   existingSecret: ""
 
 # -- Frontend configuration

@@ -126,3 +126,13 @@ else the local port-forward address printed in NOTES.txt.
 {{- print "http://localhost:3000" }}
 {{- end }}
 {{- end }}
+
+{{/*
+"true" when backend.extraEnv already sets the variable. Args: (list $ "NAME").
+*/}}
+{{- define "undercontrol.backend.inExtraEnv" -}}
+{{- $name := index . 1 }}
+{{- range (index . 0).Values.backend.extraEnv }}
+{{- if eq .name $name }}true{{ end }}
+{{- end }}
+{{- end }}

@@ -16,3 +16,8 @@ Log in as {{ .Values.backend.admin.email }} with the admin password you set.
 
 WARNING: backend.jwt.secret is empty. Set it to a long random string.
 {{- end }}
+{{- if not (or .Values.backend.encryptionKey .Values.backend.existingSecret (include "undercontrol.backend.inExtraEnv" (list . "UD_ENCRYPTION_KEY"))) }}
+
+Telegram and Slack cannot be connected yet: backend.encryptionKey is empty.
+Generate one with "openssl rand -hex 32", set it once and never change it.
+{{- end }}

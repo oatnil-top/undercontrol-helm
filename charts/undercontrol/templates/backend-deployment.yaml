@@ -2,6 +2,9 @@
 {{- if and .Values.backend.licenseToken (not .Values.backend.admin.email) }}
 {{- fail "backend.licenseToken is set but backend.admin.email is not: a Pro/Max server refuses to start without an admin account. Add --set backend.admin.email=... --set backend.admin.password=..." }}
 {{- end }}
+{{- if and (gt (int .Values.backend.replicaCount) 1) (ne .Values.backend.database.type "postgres") }}
+{{- fail "backend.replicaCount is above 1 but backend.database.type is not postgres: replicas cannot share a SQLite file. Use PostgreSQL, or one replica." }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -22,6 +25,9 @@ spec:
     metadata:
       labels:
         {{- include "undercontrol.backend.selectorLabels" . | nindent 8 }}
+      annotations:
+        # Secret values are read at start only: a new license or key needs a new pod.
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -128,20 +134,69 @@ spec:
               value: {{ .Values.backend.registrationEnabled | quote }}
             - name: HOST_DOMAIN
               value: {{ include "undercontrol.hostDomain" . | quote }}
+            # The entries below yield to the same name in extraEnv: a duplicate env
+            # name is rejected by server-side apply (Helm 4's default).
+            {{- if not (include "undercontrol.backend.inExtraEnv" (list . "FRONTEND_URL")) }}
+            # Links the server hands out: the page "ud login" opens, share and card links.
+            - name: FRONTEND_URL
+              value: {{ include "undercontrol.hostDomain" . | quote }}
+            {{- end }}
+            {{- if not (include "undercontrol.backend.inExtraEnv" (list . "UD_ENCRYPTION_KEY")) }}
+            - name: UD_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "undercontrol.secretName" . }}
+                  key: encryption-key
+                  optional: true
+            {{- end }}
+            {{- if and (gt (int .Values.backend.replicaCount) 1) (not (include "undercontrol.backend.inExtraEnv" (list . "UD_EVENT_FANOUT"))) }}
+            # Live updates must reach clients connected to another replica. "relay"
+            # needs only the shared PostgreSQL and each pod's own address.
+            - name: UD_EVENT_FANOUT
+              value: relay
+            {{- if not (include "undercontrol.backend.inExtraEnv" (list . "POD_IP")) }}
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            {{- end }}
+            {{- end }}
             {{- with .Values.backend.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
-          {{- if .Values.backend.persistence.enabled }}
+          # /health answers 503 when the database is unreachable. Only readiness
+          # looks at it after start: restarting the pod would not bring a database back.
+          # startup allows 10 minutes for the migrations of a long-skipped upgrade.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 3
+            failureThreshold: 300
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
           volumeMounts:
             - name: data
               mountPath: {{ .Values.backend.dataPath }}
-          {{- end }}
           resources:
             {{- toYaml .Values.backend.resources | nindent 12 }}
-      {{- if .Values.backend.persistence.enabled }}
       volumes:
         - name: data
+          {{- if .Values.backend.persistence.enabled }}
           persistentVolumeClaim:
             claimName: {{ include "undercontrol.backend.fullname" . }}
-      {{- end }}
+          {{- else }}
+          # The non-root server cannot create dataPath in the image itself.
+          emptyDir: {}
+          {{- end }}
 {{- end }}

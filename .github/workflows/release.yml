@@ -6,6 +6,10 @@ name: Release Charts
 # stays on whatever version was last bumped by hand (it sat at 0.65.2 for six
 # months). A bump commit pushed with GITHUB_TOKEN does not trigger another
 # workflow run, so the bump and the release happen in this one job.
+#
+# Nothing is published before scripts/install-test.sh has installed it in a kind
+# cluster. If that fails the run is red, the version stays unpublished, and every
+# hourly run is red again until a fixed chart or a newer release passes.
 on:
   push:
     branches:
@@ -44,6 +48,22 @@ jobs:
 
       - name: Lint chart
         run: helm lint charts/undercontrol
+
+      # Every push, and every run that is about to publish a version. An hourly
+      # run with nothing to publish skips it.
+      - name: Create a throwaway cluster
+        if: github.event_name == 'push' || steps.follow.outputs.unpublished == 'true'
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: install-test
+
+      - name: Install the chart for real
+        if: github.event_name == 'push' || steps.follow.outputs.unpublished == 'true'
+        run: scripts/install-test.sh --context kind-install-test --namespace install-test
+
+      - name: Push the version bump
+        if: steps.follow.outputs.bumped != ''
+        run: git push origin HEAD:main
 
       - name: Run chart-releaser
         id: cr
